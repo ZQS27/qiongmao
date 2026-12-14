@@ -954,7 +954,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $("perHour").textContent=yuan(rpm*60);
     var span=Math.max(1, tmin(S.workEnd)-tmin(S.workStart));
     var pct;
-    if(S.progFullDay!==false){
+    if(S.progFullDay===true){
       /* 全日口径：班次视为半天，分母=班次时长×2，下班时刻正好 50%，到全日结束达 100% */
       var raw=(isWorkToday()&&!isLeaveToday())? Math.max(0, nowMin()-tmin(S.workStart)) : 0;
       pct=Math.min(100, Math.min(raw, span*2)/(span*2)*100);
@@ -2211,7 +2211,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   renderStats(); renderStatList(); renderLeaveList();
 
   /* ================= v1.5 动画 / 主题 ================= */
-  S.numAnim=S.numAnim||"roll"; S.focusAnim=S.focusAnim||"drift"; S.theme=S.theme||"solid"; S.mascot=S.mascot||"color"; S.progFullDay=(S.progFullDay!==false);
+  S.numAnim=S.numAnim||"roll"; S.focusAnim=S.focusAnim||"drift"; S.theme=S.theme||"solid"; S.mascot=S.mascot||"color";
+  /* 进度条口径：默认按实际班次（下班=100%）；“按全日”仅限显式开启。旧版曾默认“按全日”，做一次性重置 */
+  if(!S.pbarFixed){ S.progFullDay=false; S.pbarFixed=1; } else S.progFullDay=(S.progFullDay===true);
   function v14num(el, text){
     if(!el) return;
     var cur=(el.__val!==undefined)?el.__val:el.textContent;
@@ -2289,7 +2291,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
       var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog");
-      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay!==false)===(pg==="full")));
+      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay===true)===(pg==="full")));
       b.classList.toggle("active",!!on);
     });
   }
