@@ -675,7 +675,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function fmt(n,d){ d = (d===undefined||d===null)?S.decimals:d; return (Number(n)||0).toFixed(d); }
   function yuan(n,d){ return "¥"+fmt(n,d); }
   function tmin(t){ var p=String(t||"00:00").split(":"); return (+p[0])*60 + (+p[1]); }
-  function m2t(m){ m=((Math.round(m)%1440)+1440)%1440; var h=Math.floor(m/60), mi=m%60; return (h<10?"0":"")+h+":"+(mi<10?"0":"")+mi; }
   function nowMin(){ var d=nowDate(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }
   function dow(){ var d=nowDate().getDay(); return d===0?7:d; }
   function todayStr(){ var d=nowDate(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -954,20 +953,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $("perMin").textContent=yuan(rpm);
     $("perHour").textContent=yuan(rpm*60);
     var span=Math.max(1, tmin(S.workEnd)-tmin(S.workStart));
-    var pct, pEnd;
+    var pct;
     if(S.progFullDay!==false){
-      /* 全日口径：班次视为半天，分母为班次时长×2，下班时正好 50% */
-      var raw=(isWorkToday()&&!isLeaveToday())? Math.max(0, Math.min(nowMin(),tmin(S.workEnd))-tmin(S.workStart)) : 0;
-      pct=Math.min(100, raw/(span*2)*100);
-      pEnd=m2t(tmin(S.workStart)+span*2);
+      /* 全日口径：班次视为半天，分母=班次时长×2，下班时刻正好 50%，到全日结束达 100% */
+      var raw=(isWorkToday()&&!isLeaveToday())? Math.max(0, nowMin()-tmin(S.workStart)) : 0;
+      pct=Math.min(100, Math.min(raw, span*2)/(span*2)*100);
     }else{
       pct=Math.min(100, workedMin()/totalWorkMin()*100);
-      pEnd=S.workEnd;
     }
     $("pfill").style.width=pct+"%";
     $("pPct").textContent=pct.toFixed(0)+"%";
     $("pStart").textContent=S.workStart;
-    $("pEnd").textContent=pEnd;
+    $("pEnd").textContent=S.workEnd;
     if(monthMode==="proj"){
       $("monthLab").textContent="本月预估";
       v14num($("monthTotal"), yuan(monthProjected()));
