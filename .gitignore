@@ -1,0 +1,18 @@
+# AI 配置与本地调试/构建产物
+.aicode/
+qiongmao-src/
+qiongmao-build/
+preview/
+preview-bisect/
+*.apk
+*.idsig
+icon-preview-192.png
+琼喵-v1.4-src.zip
+
+# Android / Gradle 构建产物与本机配置
+琼喵/local.properties
+琼喵/build/
+琼喵/app/build/
+琼喵/.gradle/
+*.iml
+.DS_Store
