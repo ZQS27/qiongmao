@@ -71,3 +71,11 @@
 ## 打包与签名注意
 
 - 原 APK 签名 SHA256：`53e19cd6…`；MT MCP 默认签名密钥不同，因此用 MT 直接重签的包**不能覆盖安装**原 1.0（会提示 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`），需先卸载旧版，或在 MT 设置中配置与原包一致的签名 keystore 后再打包。
+
+## 开源协议
+
+本项目以 **GNU General Public License v3.0（GPLv3）** 开源，完整条款见仓库根目录的 `LICENSE`。
+
+- 允许自由使用、修改、分发本软件及其衍生作品。
+- 分发衍生作品时需同样以 GPLv3 开源，并保留本许可证全文与版权声明。
+- 源码获取：https://github.com/ZQS27/qiongmao
