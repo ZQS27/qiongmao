@@ -443,6 +443,9 @@ input[type=number]{font-variant-numeric:tabular-nums}
     <div class="card">
       <div class="row"><span>小数位数</span><span id="sDecVal" class="green">2</span></div>
       <input id="sDec" type="range" min="0" max="4" value="2" class="slider">
+      <div class="row"><span>进度条口径</span>
+        <div class="seg"><button data-prog="full" class="fseg-btn">按全日</button><button data-prog="shift" class="fseg-btn">按班次</button></div>
+      </div>
       <div class="row"><span>数字滚动动效</span><input id="sRolling" type="checkbox" class="tgl"></div>
       <div class="row"><span>常驻实时跳动</span><input id="sLive" type="checkbox" class="tgl"></div>
     </div>
@@ -570,7 +573,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
   <!-- 专注模式 -->
   <div id="focusOverlay" class="focus-overlay">
     <div id="focusContent" class="focus-content"><div id="focusInner">
-      <div id="focusAmount" class="focus-amount">¥0.00</div>
+      <div id="focusAmount" class="focus-amount">0.00</div>
       <div id="focusPct" class="focus-pct">0%</div>
     </div></div>
   </div>
@@ -672,6 +675,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function fmt(n,d){ d = (d===undefined||d===null)?S.decimals:d; return (Number(n)||0).toFixed(d); }
   function yuan(n,d){ return "¥"+fmt(n,d); }
   function tmin(t){ var p=String(t||"00:00").split(":"); return (+p[0])*60 + (+p[1]); }
+  function m2t(m){ m=((Math.round(m)%1440)+1440)%1440; var h=Math.floor(m/60), mi=m%60; return (h<10?"0":"")+h+":"+(mi<10?"0":"")+mi; }
   function nowMin(){ var d=nowDate(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }
   function dow(){ var d=nowDate().getDay(); return d===0?7:d; }
   function todayStr(){ var d=nowDate(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -949,11 +953,21 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $("perSec").textContent=yuan(rpm/60, Math.max(3,S.decimals));
     $("perMin").textContent=yuan(rpm);
     $("perHour").textContent=yuan(rpm*60);
-    var pct=Math.min(100, workedMin()/totalWorkMin()*100);
+    var span=Math.max(1, tmin(S.workEnd)-tmin(S.workStart));
+    var pct, pEnd;
+    if(S.progFullDay!==false){
+      /* 全日口径：班次视为半天，分母为班次时长×2，下班时正好 50% */
+      var raw=(isWorkToday()&&!isLeaveToday())? Math.max(0, Math.min(nowMin(),tmin(S.workEnd))-tmin(S.workStart)) : 0;
+      pct=Math.min(100, raw/(span*2)*100);
+      pEnd=m2t(tmin(S.workStart)+span*2);
+    }else{
+      pct=Math.min(100, workedMin()/totalWorkMin()*100);
+      pEnd=S.workEnd;
+    }
     $("pfill").style.width=pct+"%";
     $("pPct").textContent=pct.toFixed(0)+"%";
     $("pStart").textContent=S.workStart;
-    $("pEnd").textContent=S.workEnd;
+    $("pEnd").textContent=pEnd;
     if(monthMode==="proj"){
       $("monthLab").textContent="本月预估";
       v14num($("monthTotal"), yuan(monthProjected()));
@@ -1003,7 +1017,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     btn.className=(st==="上班中") ? "pill" : "pill off";
     var quotes = S.quotes && S.quotes.trim() ? S.quotes.split("\n").filter(function(x){return x.trim();}) : ["再撑一会儿，数字在涨。"];
     $("quote").textContent = quotes[nowDate().getDate()%quotes.length];
-    v14num($("focusAmount"), yuan(earned));
+    v14num($("focusAmount"), fmt(earned));
     $("focusPct").textContent=pct.toFixed(0)+"%";
     renderMetrics();
   }
@@ -2200,7 +2214,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   renderStats(); renderStatList(); renderLeaveList();
 
   /* ================= v1.5 动画 / 主题 ================= */
-  S.numAnim=S.numAnim||"roll"; S.focusAnim=S.focusAnim||"drift"; S.theme=S.theme||"solid"; S.mascot=S.mascot||"color";
+  S.numAnim=S.numAnim||"roll"; S.focusAnim=S.focusAnim||"drift"; S.theme=S.theme||"solid"; S.mascot=S.mascot||"color"; S.progFullDay=(S.progFullDay!==false);
   function v14num(el, text){
     if(!el) return;
     var cur=(el.__val!==undefined)?el.__val:el.textContent;
@@ -2277,8 +2291,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function v14syncSeg(){
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
-      var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot");
-      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo);
+      var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog");
+      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay!==false)===(pg==="full")));
       b.classList.toggle("active",!!on);
     });
   }
@@ -2286,8 +2300,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
       b.addEventListener("click",function(){
-        var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot");
+        var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog");
         if(n) S.numAnim=n;
+        if(pg){ S.progFullDay=(pg==="full"); renderHome(); }
         if(f){ S.focusAnim=f; v14focusInit(); }
         if(t){ S.theme=t; v14applyTheme(); }
         if(mo){ S.mascot=mo; v14applyMascot(); }
@@ -2351,6 +2366,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   /* ---------- 专注模式屏保 ---------- */
   .focus-content{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;will-change:transform}
+  #focusInner{display:flex;flex-direction:column;align-items:center}
   .fa-breathe{animation:faBreathe 4.5s ease-in-out infinite}
   @keyframes faBreathe{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.08);opacity:.62}}
 
