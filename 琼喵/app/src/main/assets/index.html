@@ -185,6 +185,9 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .seg{display:flex;background:rgba(255,255,255,.045);border-radius:10px;padding:3px;flex-wrap:wrap}
 .seg-btn{border:none;background:transparent;color:var(--muted);padding:7px 14px;border-radius:8px;font-size:13px;cursor:pointer;flex:1;white-space:nowrap}
 .seg-btn.active{background:var(--green);color:#06281d;font-weight:700}
+.atype-btn{border:none;background:transparent;color:var(--muted);padding:7px 14px;border-radius:8px;font-size:13px;cursor:pointer;flex:1;white-space:nowrap;font-weight:700}
+.atype-btn.active{background:var(--green);color:#06281d}
+.atype-btn[data-t="inc"].active{background:#e08a3c;color:#241203}
 .tooff-seg{display:flex;gap:10px;cursor:pointer;margin-top:2px}
 .tooff-seg span{text-decoration:underline dotted rgba(255,255,255,.25);text-underline-offset:3px}
 .tgl{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:13px;background:#39424f;position:relative;transition:.2s;flex-shrink:0;cursor:pointer;border:none}
@@ -295,6 +298,12 @@ input[type=number]{font-variant-numeric:tabular-nums}
   <!-- 记一笔 -->
   <section id="add" class="screen">
     <div class="subhead"><button class="back" data-back>‹ 返回</button><span>记一笔</span></div>
+    <div class="card" style="padding:8px 14px">
+      <div class="seg">
+        <button type="button" class="atype-btn active" data-t="exp">支出计入</button>
+        <button type="button" class="atype-btn" data-t="inc">收入</button>
+      </div>
+    </div>
     <div class="card amt-row">
       <div class="amt-main">
         <label>金额（元）</label>
@@ -306,7 +315,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <label>备注（可选）</label>
       <input id="exNote" type="text" placeholder="例如：公司楼下">
     </div>
-    <div class="card">
+    <div class="card" id="addCatCard">
       <div class="lab-block">分类 <span class="muted" style="font-size:12px">长按拖动排序 · 点 × 删除</span></div>
       <div class="cat-line">
         <div id="catChips" class="chips"></div>
@@ -334,7 +343,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       </div>
       <input id="exDate" type="hidden">
     </div>
-    <div class="card add-detail">
+    <div class="card add-detail" id="addDetailCard">
       <div class="lab-block">本月明细 <span class="muted" id="addDetailSum" style="font-size:12px"></span></div>
       <div id="addDetailList"></div>
     </div>
@@ -619,7 +628,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     decimals:2, rolling:true, live:true,
     wish:"", wishPrice:0, wishes:[], wishBox:[], quotes:"再撑一会儿，数字在涨。\n把日子过成现金流，已经很了不起了。\n距离发薪日又近了一天。",
     budget:0, show:{budget:true,today:true,month:true}, boxTitle:"记账概览",
-    leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[],
+    leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[], incomes:[],
     cats:["餐饮","交通","购物","娱乐","居住","医疗","学习","其他"]
   };
   var S = load();
@@ -639,6 +648,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
   var SUBTYPE_LABEL = {"餐饮":"餐次"};
   var selectedMeal = "";
+  var addType = "exp";
 
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
   function load(){
@@ -1430,11 +1440,31 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   $("calNextY").addEventListener("click",function(){ shiftCal(1,0); });
   $("calPrevM").addEventListener("click",function(){ shiftCal(0,-1); });
   $("calNextM").addEventListener("click",function(){ shiftCal(0,1); });
+  function setAddType(t){
+    addType = (t==="inc") ? "inc" : "exp";
+    Array.prototype.forEach.call(document.querySelectorAll(".atype-btn"),function(b){
+      b.classList.toggle("active", b.getAttribute("data-t")===addType);
+    });
+    var inc = (addType==="inc"), c=$("addCatCard"), d=$("addDetailCard");
+    if(c) c.style.display = inc ? "none" : "";
+    if(d) d.style.display = inc ? "none" : "";
+  }
+  (function(){ Array.prototype.forEach.call(document.querySelectorAll(".atype-btn"),function(b){
+    b.addEventListener("click",function(){ setAddType(b.getAttribute("data-t")); });
+  }); })();
   $("saveExpense").addEventListener("click",function(){
     var amt=parseFloat($("exAmount").value);
     if(!(amt>0)){ toast("请输入有效金额"); return; }
-    S.expenses.push({ date:$("exDate").value||todayStr(), amount:amt, category:selectedCat, note:$("exNote").value.trim() });
-    save(); $("exAmount").value=""; $("exNote").value=""; selectedMeal=""; buildMeals(); toast("已记录 "+yuan(amt)); renderStatList(); renderAddDetail();
+    var note=$("exNote").value.trim();
+    if(addType==="inc"){
+      S.incomes.push({ date:$("exDate").value||todayStr(), amount:amt, category:"收入", note:note });
+      save(); $("exAmount").value=""; $("exNote").value="";
+      toast("已记录收入 "+yuan(amt)); renderStats(); renderStatList();
+    }else{
+      S.expenses.push({ date:$("exDate").value||todayStr(), amount:amt, category:selectedCat, note:note });
+      save(); $("exAmount").value=""; $("exNote").value=""; selectedMeal=""; buildMeals();
+      toast("已记录 "+yuan(amt)); renderStatList(); renderAddDetail();
+    }
   });
 
   /* ---------- 账单导入 ---------- */
@@ -1904,6 +1934,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var exp=0, i, e, d, k;
     for(i=0;i<list.length;i++){ exp += Number(list[i].amount)||0; }
     var income=earnedFor(y,m);
+    var p2=y+"-"+pad2(m+1), incList=S.incomes||[], e2;
+    for(i=0;i<incList.length;i++){ e2=incList[i]; if(String(e2.date||"").indexOf(p2)===0){ income+=Number(e2.amount)||0; } }
     g("stMonth").textContent=yuan(exp);
     g("stIncome").textContent=yuan(income);
     g("stNet").textContent=yuan(income-exp);
