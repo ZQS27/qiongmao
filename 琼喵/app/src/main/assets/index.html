@@ -515,6 +515,12 @@ input[type=number]{font-variant-numeric:tabular-nums}
         <label class="row-toggle"><span>预算</span><input id="cBudget" type="checkbox" class="tgl"></label>
         <label class="row-toggle"><span>今日支出</span><input id="cToday" type="checkbox" class="tgl"></label>
         <label class="row-toggle"><span>本月支出</span><input id="cMonth" type="checkbox" class="tgl"></label>
+        <div class="label" style="margin-top:14px">显示项目 · 收入</div>
+        <label class="row-toggle"><span>时段净额</span><input id="cIncNet" type="checkbox" class="tgl"></label>
+        <label class="row-toggle"><span>今日收入</span><input id="cIncToday" type="checkbox" class="tgl"></label>
+        <label class="row-toggle"><span>本月收入</span><input id="cIncMonth" type="checkbox" class="tgl"></label>
+        <div class="field"><label>时段净额 起</label><input id="cNetStart" type="date" class="full-input"></div>
+        <div class="field"><label>时段净额 止</label><input id="cNetEnd" type="date" class="full-input"></div>
         <div class="field"><label>月预算（元）</label><input id="cBudgetVal" type="number" class="full-input"></div>
         <div class="field"><label>展示框标题</label><input id="cTitle" type="text" class="full-input"></div>
       </div>
@@ -628,7 +634,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     payday:15,
     decimals:2, rolling:true, live:true,
     wish:"", wishPrice:0, wishes:[], wishBox:[], quotes:"再撑一会儿，数字在涨。\n把日子过成现金流，已经很了不起了。\n距离发薪日又近了一天。",
-    budget:0, show:{booking:true,budget:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp",
+    budget:0, show:{booking:true,budget:true,today:true,month:true}, showInc:{net:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp", netStart:"", netEnd:"",
     leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[], incomes:[],
     cats:["餐饮","交通","购物","娱乐","居住","医疗","学习","其他"]
   };
@@ -655,7 +661,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function load(){
     try{
       var raw = localStorage.getItem(KEY);
-      if(raw){ var r = JSON.parse(raw); var m = Object.assign(clone(DEFAULT), r); m.show=Object.assign(clone(DEFAULT.show), r.show||{});
+      if(raw){ var r = JSON.parse(raw); var m = Object.assign(clone(DEFAULT), r); m.show=Object.assign(clone(DEFAULT.show), r.show||{}); m.showInc=Object.assign(clone(DEFAULT.showInc), r.showInc||{});
         if((!m.wishes||!m.wishes.length) && m.wish){ m.wishes=[{id:"legacy", name:m.wish, price:Number(m.wishPrice)||0}]; }
         return m; }
     }catch(e){}
@@ -921,7 +927,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function incomeOfMonth(p){ return (S.incomes||[]).filter(function(e){ return String(e.date||"").startsWith(p); }).reduce(function(a,e){ return a+(Number(e.amount)||0); },0); }
   function todayIncome(){ var t=todayStr(); return (S.incomes||[]).filter(function(e){ return e.date===t; }).reduce(function(a,e){ return a+(Number(e.amount)||0); },0); }
   function monthIncome(){ return incomeOfMonth(monthPrefix()); }
-  function monthNet(){ return monthIncome()-monthExpense(); }
+  function monthStartStr(){ return todayStr().slice(0,7)+"-01"; }
+  /* 时段净额 = 设置时间段内 收入 - 支出，可为负 */
+  function netOfRange(){
+    var a=S.netStart||monthStartStr(), b=S.netEnd||todayStr(), inc=0, exp=0;
+    (S.incomes||[]).forEach(function(e){ if(e.date>=a&&e.date<=b) inc+=Number(e.amount)||0; });
+    S.expenses.forEach(function(e){ if(e.date>=a&&e.date<=b) exp+=Number(e.amount)||0; });
+    return inc-exp;
+  }
 
   function setEarned(val){
     var el=$("earnAmount");
@@ -946,22 +959,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function renderMetrics(){
     var box=$("metrics"); box.innerHTML="";
     var bkShow=(S.show.booking!==false);
-    box.style.display=bkShow?"":"none";
     var acts=document.querySelector(".booking-actions");
     if(acts) acts.style.display=bkShow?"":"none";
     var inc=(S.metricMode==="inc");
     var items= inc
       ? [
-        {key:"budget",lab:"月净收入",val:yuan(monthNet()),cls:"net"},
+        {key:"net",lab:"时段净额",val:yuan(netOfRange()),cls:"net"},
         {key:"today",lab:"今日收入",val:yuan(todayIncome()),cls:"today"},
         {key:"month",lab:"本月收入",val:yuan(monthIncome()),cls:"month"}
-      ].filter(function(i){ return S.show[i.key]; })
+      ].filter(function(i){ return S.showInc[i.key]; })
       : [
         {key:"budget",lab:"预算",val:yuan(S.budget),cls:"budget"},
         {key:"today",lab:"今日支出",val:yuan(todayExpense()),cls:"today"},
         {key:"month",lab:"本月支出",val:yuan(monthExpense()),cls:"month"}
       ].filter(function(i){ return S.show[i.key]; });
-    if(!items.length){ box.innerHTML='<div class="muted">请在「自定义」中选择要显示的项目</div>'; }
+    /* 当前模式下所有显示项都关闭时，隐藏指标区，仅保留标题与记一笔/账单导入入口 */
+    box.style.display=(bkShow && items.length>0)?"":"none";
     items.forEach(function(i){
       var d=document.createElement("div");
       d.className="metric "+i.cls;
@@ -1217,6 +1230,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   });
   $("customize").addEventListener("click",function(){
     $("cBooking").checked=(S.show.booking!==false);
+    $("cIncNet").checked=!!S.showInc.net; $("cIncToday").checked=!!S.showInc.today; $("cIncMonth").checked=!!S.showInc.month;
+    $("cNetStart").value=S.netStart||monthStartStr(); $("cNetEnd").value=S.netEnd||todayStr();
     $("cBudget").checked=!!S.show.budget; $("cToday").checked=!!S.show.today; $("cMonth").checked=!!S.show.month;
     $("cBudgetVal").value=S.budget; $("cTitle").value=S.boxTitle||"";
     $("customModal").classList.add("open");
@@ -1225,6 +1240,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   $("customModal").addEventListener("click",function(e){ if(e.target===$("customModal")) $("customModal").classList.remove("open"); });
   $("saveCustom").addEventListener("click",function(){
     S.show.booking=$("cBooking").checked;
+    S.showInc.net=$("cIncNet").checked; S.showInc.today=$("cIncToday").checked; S.showInc.month=$("cIncMonth").checked;
+    S.netStart=$("cNetStart").value||monthStartStr(); S.netEnd=$("cNetEnd").value||todayStr();
     S.show.budget=$("cBudget").checked; S.show.today=$("cToday").checked; S.show.month=$("cMonth").checked;
     S.budget=parseFloat($("cBudgetVal").value)||0; S.boxTitle=$("cTitle").value.trim()||"记账概览";
     save(); renderHome(); $("customModal").classList.remove("open"); toast("展示框已更新");
