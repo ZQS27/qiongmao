@@ -511,6 +511,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div class="modal-head">自定义展示框 <button id="closeCustom" class="link">✕</button></div>
       <div class="modal-body">
         <div class="label">显示项目</div>
+        <label class="row-toggle"><span>记账概览</span><input id="cBooking" type="checkbox" class="tgl"></label>
         <label class="row-toggle"><span>预算</span><input id="cBudget" type="checkbox" class="tgl"></label>
         <label class="row-toggle"><span>今日支出</span><input id="cToday" type="checkbox" class="tgl"></label>
         <label class="row-toggle"><span>本月支出</span><input id="cMonth" type="checkbox" class="tgl"></label>
@@ -557,7 +558,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
   <!-- 修改消费 -->
   <div id="editModal" class="modal">
     <div class="modal-card">
-      <div class="modal-head"><span>修改消费</span> <button id="closeEdit" class="link">✕</button></div>
+      <div class="modal-head"><span id="editTitle">修改消费</span> <button id="closeEdit" class="link">✕</button></div>
       <div class="modal-body">
         <div class="field"><label>分类</label>
           <input id="editCat" class="full-input" readonly style="color:var(--muted2)">
@@ -627,7 +628,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     payday:15,
     decimals:2, rolling:true, live:true,
     wish:"", wishPrice:0, wishes:[], wishBox:[], quotes:"再撑一会儿，数字在涨。\n把日子过成现金流，已经很了不起了。\n距离发薪日又近了一天。",
-    budget:0, show:{budget:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp",
+    budget:0, show:{booking:true,budget:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp",
     leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[], incomes:[],
     cats:["餐饮","交通","购物","娱乐","居住","医疗","学习","其他"]
   };
@@ -654,7 +655,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function load(){
     try{
       var raw = localStorage.getItem(KEY);
-      if(raw){ var r = JSON.parse(raw); var m = Object.assign(clone(DEFAULT), r);
+      if(raw){ var r = JSON.parse(raw); var m = Object.assign(clone(DEFAULT), r); m.show=Object.assign(clone(DEFAULT.show), r.show||{});
         if((!m.wishes||!m.wishes.length) && m.wish){ m.wishes=[{id:"legacy", name:m.wish, price:Number(m.wishPrice)||0}]; }
         return m; }
     }catch(e){}
@@ -841,8 +842,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   /* 月薪制日薪 = 月薪 ÷ 当月实际计薪天数 */
   function monthDaily(y,m){
-    var p=paidDaysOf(y,m);
-    if(p<=0) p=Math.max(1,Number(S.monthlyWorkdays)||1);
+    /* 日薪=月薪/月工作天数（用户配置），如 6000/26≈230.77 */
+    var p=Number(S.monthlyWorkdays)||0;
+    if(p<=0) p=paidDaysOf(y,m);
+    if(p<=0) p=1;
     return (Number(S.monthlySalary)||0)/p;
   }
   function dailySalary(){
@@ -917,7 +920,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function monthExpense(){ return sumExpenses(function(e){ return String(e.date||"").startsWith(monthPrefix()); }); }
   function incomeOfMonth(p){ return (S.incomes||[]).filter(function(e){ return String(e.date||"").startsWith(p); }).reduce(function(a,e){ return a+(Number(e.amount)||0); },0); }
   function todayIncome(){ var t=todayStr(); return (S.incomes||[]).filter(function(e){ return e.date===t; }).reduce(function(a,e){ return a+(Number(e.amount)||0); },0); }
-  function monthIncome(){ var n=nowDate(); return earnedFor(n.getFullYear(),n.getMonth())+incomeOfMonth(monthPrefix()); }
+  function monthIncome(){ return incomeOfMonth(monthPrefix()); }
   function monthNet(){ return monthIncome()-monthExpense(); }
 
   function setEarned(val){
@@ -942,6 +945,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function renderMetrics(){
     var box=$("metrics"); box.innerHTML="";
+    var bkShow=(S.show.booking!==false);
+    box.style.display=bkShow?"":"none";
+    var acts=document.querySelector(".booking-actions");
+    if(acts) acts.style.display=bkShow?"":"none";
     var inc=(S.metricMode==="inc");
     var items= inc
       ? [
@@ -964,7 +971,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       box.appendChild(d);
     });
     var wrap=$("budgetProgressWrap");
-    if(!inc && S.show.budget && Number(S.budget)>0){
+    if(bkShow && !inc && S.show.budget && Number(S.budget)>0){
       wrap.style.display="block";
       var pct=Math.min(100, monthExpense()/Number(S.budget)*100);
       $("budgetFill").style.width=pct+"%";
@@ -1209,6 +1216,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     openEditModal(parseInt(b.dataset.i,10));
   });
   $("customize").addEventListener("click",function(){
+    $("cBooking").checked=(S.show.booking!==false);
     $("cBudget").checked=!!S.show.budget; $("cToday").checked=!!S.show.today; $("cMonth").checked=!!S.show.month;
     $("cBudgetVal").value=S.budget; $("cTitle").value=S.boxTitle||"";
     $("customModal").classList.add("open");
@@ -1216,6 +1224,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   $("closeCustom").addEventListener("click",function(){ $("customModal").classList.remove("open"); });
   $("customModal").addEventListener("click",function(e){ if(e.target===$("customModal")) $("customModal").classList.remove("open"); });
   $("saveCustom").addEventListener("click",function(){
+    S.show.booking=$("cBooking").checked;
     S.show.budget=$("cBudget").checked; S.show.today=$("cToday").checked; S.show.month=$("cMonth").checked;
     S.budget=parseFloat($("cBudgetVal").value)||0; S.boxTitle=$("cTitle").value.trim()||"记账概览";
     save(); renderHome(); $("customModal").classList.remove("open"); toast("展示框已更新");
@@ -1374,10 +1383,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   $("addDetailList").addEventListener("click",function(e){
     var b=e.target.closest(".ex-item"); if(!b) return;
     var i=parseInt(b.dataset.i,10);
-    if(addType==="inc"){
-      S.incomes.splice(i,1); save(); renderStats(); renderStatList(); renderAddDetail(); toast("已删除收入");
-      return;
-    }
+    if(addType==="inc"){ openIncomeModal(i); return; }
     openEditModal(i);
   });
   function subtypesFor(cat){ return CAT_SUBTYPES[cat]||[]; }
@@ -1607,11 +1613,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var b=e.target.closest(".ex-item"); if(!b) return;
     openEditModal(parseInt(b.dataset.i,10));
   });
-  var editIdx=-1;
+  var editIdx=-1, editKind="exp";
   function openEditModal(i){
     var e=S.expenses[i]; if(!e) return;
-    editIdx=i;
+    editKind="exp"; editIdx=i;
+    $("editTitle").textContent="修改消费";
     $("editCat").value=e.category||"其他";
+    $("editNote").value=e.note||"";
+    $("editAmount").value=e.amount;
+    $("editDate").value=e.date||todayStr();
+    $("editModal").classList.add("open");
+  }
+  function openIncomeModal(i){
+    var e=S.incomes[i]; if(!e) return;
+    editKind="inc"; editIdx=i;
+    $("editTitle").textContent="修改收入";
+    $("editCat").value=e.category||"收入";
     $("editNote").value=e.note||"";
     $("editAmount").value=e.amount;
     $("editDate").value=e.date||todayStr();
@@ -1623,7 +1640,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   $("closeEdit").addEventListener("click",function(){ $("editModal").classList.remove("open"); });
   $("editModal").addEventListener("click",function(e){ if(e.target===$("editModal")) $("editModal").classList.remove("open"); });
   $("editSave").addEventListener("click",function(){
-    var e=S.expenses[editIdx]; if(!e){ $("editModal").classList.remove("open"); return; }
+    var e=(editKind==="inc"?(S.incomes||[]):S.expenses)[editIdx]; if(!e){ $("editModal").classList.remove("open"); return; }
     var amt=parseFloat($("editAmount").value);
     if(!isFinite(amt)||amt<0){ toast("请输入有效金额"); return; }
     e.note=$("editNote").value.trim(); e.amount=amt;
@@ -1632,7 +1649,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   });
   $("editDelete").addEventListener("click",function(){
     if(editIdx<0) return;
-    S.expenses.splice(editIdx,1);
+    var arr=(editKind==="inc")?(S.incomes||[]):S.expenses;
+    arr.splice(editIdx,1);
     save(); refreshAfterEdit(); $("editModal").classList.remove("open"); toast("已删除");
   });
   /* ---------- 账单导出 ---------- */
@@ -1957,8 +1975,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var list=expenseOfMonth(y,m);
     var exp=0, i, e, d, k;
     for(i=0;i<list.length;i++){ exp += Number(list[i].amount)||0; }
-    var income=earnedFor(y,m);
-    var p2=y+"-"+pad2(m+1), incList=S.incomes||[], e2;
+    var p2=y+"-"+pad2(m+1), incList=S.incomes||[], e2, income=0;
     for(i=0;i<incList.length;i++){ e2=incList[i]; if(String(e2.date||"").indexOf(p2)===0){ income+=Number(e2.amount)||0; } }
     g("stMonth").textContent=yuan(exp);
     g("stIncome").textContent=yuan(income);
