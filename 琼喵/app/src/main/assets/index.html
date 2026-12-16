@@ -627,7 +627,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     payday:15,
     decimals:2, rolling:true, live:true,
     wish:"", wishPrice:0, wishes:[], wishBox:[], quotes:"再撑一会儿，数字在涨。\n把日子过成现金流，已经很了不起了。\n距离发薪日又近了一天。",
-    budget:0, show:{budget:true,today:true,month:true}, boxTitle:"记账概览",
+    budget:0, show:{budget:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp",
     leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[], incomes:[],
     cats:["餐饮","交通","购物","娱乐","居住","医疗","学习","其他"]
   };
@@ -915,6 +915,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function todayExpense(){ return sumExpenses(function(e){ return e.date===todayStr(); }); }
   function monthExpense(){ return sumExpenses(function(e){ return String(e.date||"").startsWith(monthPrefix()); }); }
+  function incomeOfMonth(p){ return (S.incomes||[]).filter(function(e){ return String(e.date||"").startsWith(p); }).reduce(function(a,e){ return a+(Number(e.amount)||0); },0); }
+  function todayIncome(){ var t=todayStr(); return (S.incomes||[]).filter(function(e){ return e.date===t; }).reduce(function(a,e){ return a+(Number(e.amount)||0); },0); }
+  function monthIncome(){ var n=nowDate(); return earnedFor(n.getFullYear(),n.getMonth())+incomeOfMonth(monthPrefix()); }
+  function monthNet(){ return monthIncome()-monthExpense(); }
 
   function setEarned(val){
     var el=$("earnAmount");
@@ -932,22 +936,35 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }else{ el.textContent=yuan(to); }
   }
 
+  function toggleMetricMode(){
+    S.metricMode=(S.metricMode==="inc")?"exp":"inc";
+    save(); renderMetrics();
+  }
   function renderMetrics(){
     var box=$("metrics"); box.innerHTML="";
-    var items=[
-      {key:"budget",lab:"预算",val:yuan(S.budget),cls:"budget"},
-      {key:"today",lab:"今日支出",val:yuan(todayExpense()),cls:"today"},
-      {key:"month",lab:"本月支出",val:yuan(monthExpense()),cls:"month"}
-    ].filter(function(i){ return S.show[i.key]; });
+    var inc=(S.metricMode==="inc");
+    var items= inc
+      ? [
+        {key:"budget",lab:"月净收入",val:yuan(monthNet()),cls:"net"},
+        {key:"today",lab:"今日收入",val:yuan(todayIncome()),cls:"today"},
+        {key:"month",lab:"本月收入",val:yuan(monthIncome()),cls:"month"}
+      ].filter(function(i){ return S.show[i.key]; })
+      : [
+        {key:"budget",lab:"预算",val:yuan(S.budget),cls:"budget"},
+        {key:"today",lab:"今日支出",val:yuan(todayExpense()),cls:"today"},
+        {key:"month",lab:"本月支出",val:yuan(monthExpense()),cls:"month"}
+      ].filter(function(i){ return S.show[i.key]; });
     if(!items.length){ box.innerHTML='<div class="muted">请在「自定义」中选择要显示的项目</div>'; }
     items.forEach(function(i){
       var d=document.createElement("div");
       d.className="metric "+i.cls;
+      d.style.cursor="pointer";
       d.innerHTML='<div class="m-lab">'+i.lab+'</div><div class="m-val">'+i.val+'</div>';
+      d.addEventListener("click",function(){ toggleMetricMode(); });
       box.appendChild(d);
     });
     var wrap=$("budgetProgressWrap");
-    if(S.show.budget && Number(S.budget)>0){
+    if(!inc && S.show.budget && Number(S.budget)>0){
       wrap.style.display="block";
       var pct=Math.min(100, monthExpense()/Number(S.budget)*100);
       $("budgetFill").style.width=pct+"%";
