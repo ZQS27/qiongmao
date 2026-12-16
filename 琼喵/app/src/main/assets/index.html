@@ -343,8 +343,8 @@ input[type=number]{font-variant-numeric:tabular-nums}
       </div>
       <input id="exDate" type="hidden">
     </div>
-    <div class="card add-detail" id="addDetailCard">
-      <div class="lab-block">本月明细 <span class="muted" id="addDetailSum" style="font-size:12px"></span></div>
+    <div class="card add-detail">
+      <div class="lab-block"><span id="addDetailLab">本月明细</span> <span class="muted" id="addDetailSum" style="font-size:12px"></span></div>
       <div id="addDetailList"></div>
     </div>
   </section>
@@ -1338,12 +1338,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function renderAddDetail(){
     var p=addDetailKey();
-    var list=S.expenses.map(function(e,i){ return {e:e,i:i}; })
+    var inc=(addType==="inc"), arr=inc?(S.incomes||[]):S.expenses;
+    var list=arr.map(function(e,i){ return {e:e,i:i}; })
       .filter(function(x){ return String(x.e.date||"").indexOf(p)===0; });
     var total=list.reduce(function(a,x){ return a+(Number(x.e.amount)||0); },0);
+    $("addDetailLab").textContent=inc?"本月收入明细":"本月明细";
     $("addDetailSum").textContent="共 "+list.length+" 笔 · "+yuan(total);
     var el=$("addDetailList");
-    if(!list.length){ el.innerHTML='<div class="muted">本月暂无消费，输入金额后点「确认」。</div>'; return; }
+    if(!list.length){ el.innerHTML='<div class="muted">'+(inc?"本月暂无收入，输入金额后点「确认」。":"本月暂无消费，输入金额后点「确认」。")+'</div>'; return; }
     var groups={};
     list.forEach(function(x){ var d=x.e.date||"无日期"; (groups[d]=groups[d]||[]).push(x); });
     var days=Object.keys(groups).sort().reverse();
@@ -1371,7 +1373,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   $("addDetailList").addEventListener("click",function(e){
     var b=e.target.closest(".ex-item"); if(!b) return;
-    openEditModal(parseInt(b.dataset.i,10));
+    var i=parseInt(b.dataset.i,10);
+    if(addType==="inc"){
+      S.incomes.splice(i,1); save(); renderStats(); renderStatList(); renderAddDetail(); toast("已删除收入");
+      return;
+    }
+    openEditModal(i);
   });
   function subtypesFor(cat){ return CAT_SUBTYPES[cat]||[]; }
   function buildMeals(){
@@ -1462,9 +1469,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     Array.prototype.forEach.call(document.querySelectorAll(".atype-btn"),function(b){
       b.classList.toggle("active", b.getAttribute("data-t")===addType);
     });
-    var inc = (addType==="inc"), c=$("addCatCard"), d=$("addDetailCard");
+    var inc = (addType==="inc"), c=$("addCatCard");
     if(c) c.style.display = inc ? "none" : "";
-    if(d) d.style.display = inc ? "none" : "";
+    renderAddDetail();
   }
   (function(){ Array.prototype.forEach.call(document.querySelectorAll(".atype-btn"),function(b){
     b.addEventListener("click",function(){ setAddType(b.getAttribute("data-t")); });
