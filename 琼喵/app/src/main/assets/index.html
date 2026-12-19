@@ -457,6 +457,10 @@ input[type=number]{font-variant-numeric:tabular-nums}
       </div>
       <div class="row"><span>数字滚动动效</span><input id="sRolling" type="checkbox" class="tgl"></div>
       <div class="row"><span>常驻实时跳动</span><input id="sLive" type="checkbox" class="tgl"></div>
+      <div class="row"><span>专注模式显示</span>
+        <div class="seg"><button data-fshow="amount" class="fseg-btn">金额</button><button data-fshow="time" class="fseg-btn">时间</button></div>
+      </div>
+      <div class="row"><span>专注模式显示百分比</span><input id="sFocusPct" type="checkbox" class="tgl"></div>
     </div>
 
     <div class="section-title">界面配色</div>
@@ -632,7 +636,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     workdays:[1,2,3,4,5], overtime:false, otRate:1.5,
     otWeekend:false, otRateWorkday:1.5, otRateWeekend:2, otTier:false, otTierHours:2, otTierRate:2,
     payday:15,
-    decimals:2, rolling:true, live:true,
+    decimals:2, rolling:true, live:true, focusShow:"amount", focusPctShow:true,
     wish:"", wishPrice:0, wishes:[], wishBox:[], quotes:"再撑一会儿，数字在涨。\n把日子过成现金流，已经很了不起了。\n距离发薪日又近了一天。",
     budget:0, show:{booking:true,budget:true,today:true,month:true}, showInc:{net:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp", netStart:"", netEnd:"",
     leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[], incomes:[],
@@ -1061,8 +1065,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     btn.className=(st==="上班中") ? "pill" : "pill off";
     var quotes = S.quotes && S.quotes.trim() ? S.quotes.split("\n").filter(function(x){return x.trim();}) : ["再撑一会儿，数字在涨。"];
     $("quote").textContent = quotes[nowDate().getDate()%quotes.length];
-    v14num($("focusAmount"), fmt(earned));
-    $("focusPct").textContent=pct.toFixed(0)+"%";
+    var focTime=(S.focusShow==="time");
+    v14num($("focusAmount"), focTime? fmt(workedMinX()/60) : fmt(earned));
+    var fp=$("focusPct"); if(fp){ fp.style.display=(S.focusPctShow!==false)?"":"none"; fp.textContent=pct.toFixed(0)+"%"; }
     renderMetrics();
   }
 
@@ -1812,6 +1817,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $("sOtTier").checked=!!S.otTier; $("sOtTierHours").value=S.otTierHours; $("sOtTierRate").value=S.otTierRate;
     $("sDec").value=S.decimals; $("sDecVal").textContent=S.decimals;
     $("sRolling").checked=!!S.rolling; $("sLive").checked=!!S.live;
+    $("sFocusPct").checked=!!(S.focusPctShow!==false);
     $("sQuotes").value=S.quotes||"";
     buildWeek(); renderWishes();
   }
@@ -1854,6 +1860,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   $("sOvertime").addEventListener("change",function(){ S.overtime=this.checked; save(); renderHome(); });
   $("sRolling").addEventListener("change",function(){ S.rolling=this.checked; save(); });
   $("sLive").addEventListener("change",function(){ S.live=this.checked; save(); });
+  $("sFocusPct").addEventListener("change",function(){ S.focusPctShow=this.checked; save(); renderHome(); });
   $("sDec").addEventListener("input",function(){ S.decimals=parseInt(this.value,10); $("sDecVal").textContent=S.decimals; save(); renderHome(); });
   $("resetAll").addEventListener("click",function(){
     if(confirm("确定恢复默认设置吗？账单记录会保留。")){
@@ -2380,8 +2387,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function v14syncSeg(){
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
-      var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog");
-      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay===true)===(pg==="full")));
+      var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog"), fs=b.getAttribute("data-fshow");
+      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay===true)===(pg==="full")))||(fs&&((S.focusShow==="amount")===(fs==="amount")));
       b.classList.toggle("active",!!on);
     });
   }
@@ -2389,9 +2396,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
       b.addEventListener("click",function(){
-        var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog");
+        var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog"), fs=b.getAttribute("data-fshow");
         if(n) S.numAnim=n;
         if(pg){ S.progFullDay=(pg==="full"); renderHome(); }
+        if(fs){ S.focusShow=(fs==="time")?"time":"amount"; renderHome(); }
         if(f){ S.focusAnim=f; v14focusInit(); }
         if(t){ S.theme=t; v14applyTheme(); }
         if(mo){ S.mascot=mo; v14applyMascot(); }
