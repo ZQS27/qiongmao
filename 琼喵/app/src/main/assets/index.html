@@ -860,9 +860,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
     return c;
   }
-  /* 月薪制日薪 = 月薪 ÷ 30天基准（如 6000/30=200）；当月天数不同则月薪随之线性变化 */
   function monthDaily(y,m){
-    return (Number(S.monthlySalary)||0)/30;
+    /* 日薪=月薪/月工作天数（用户配置），如 6000/26≈230.77 */
+    var p=Number(S.monthlyWorkdays)||0;
+    if(p<=0) p=paidDaysOf(y,m);
+    if(p<=0) p=1;
+    return (Number(S.monthlySalary)||0)/p;
   }
   function dailySalary(){
     if(S.salaryMode==="monthly") return monthDaily(nowDate().getFullYear(), nowDate().getMonth());
@@ -1982,13 +1985,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       e += (dailySalary()/cap)*(nowMin()-tmin(S.workEnd))*otMultiplier();
     return e;
   }
-  /* 月薪制：月估=日薪×当月自然日数；本月已赚=日薪×已过自然日数，均按30天基准折算 */
   function earnedFor(y,m){
     var n=nowDate(), dim=new Date(y,m+1,0).getDate();
-    if(S.salaryMode==="monthly"){
-      var last=(y===n.getFullYear()&&m===n.getMonth())?n.getDate():dim;
-      return monthDaily(y,m)*Math.min(dim,last);
-    }
     var isCur=(y===n.getFullYear()&&m===n.getMonth()), total=0, d;
     var rh=monthDaily(y,m)/Math.max(1,hoursPerDay());
     for(d=1;d<=dim;d++){
@@ -1998,11 +1996,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return total;
   }
   function projectedFor(y,m){
-    var dim=new Date(y,m+1,0).getDate();
-    if(S.salaryMode==="monthly"){
-      return monthDaily(y,m)*dim;
-    }
-    var total=0, d;
+    var dim=new Date(y,m+1,0).getDate(), total=0, d;
     var rh=monthDaily(y,m)/Math.max(1,hoursPerDay());
     for(d=1;d<=dim;d++) total += paidHoursAt(y,m,d)*rh;
     return total;
