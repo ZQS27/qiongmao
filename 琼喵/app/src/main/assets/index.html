@@ -697,7 +697,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function $(id){ return document.getElementById(id); }
   function fmt(n,d){ d = (d===undefined||d===null)?S.decimals:d; return (Number(n)||0).toFixed(d); }
-  /* 秒 -> 时:分:秒，如 2:00:00；f="12" 时按12小时制循环显示 */
+  /* 当日已过秒数 -> 时:分:秒（当前时刻）；f="12" 时按12小时制显示 */
   function fmtDur(sec,f){
     sec=Math.max(0,Math.floor(sec));
     var h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
@@ -1077,8 +1077,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $("quote").textContent = quotes[nowDate().getDate()%quotes.length];
     var focTime=(S.focusShow==="time");
     if(focTime){
-      /* 专注模式显示实际工作时长 时:分:秒 */
-      var focSec=Math.max(0,Math.floor(workedMinX()*60));
+      /* 专注模式显示当前实际时刻 时:分:秒 */
+      var nowF=new Date();
+      var focSec=nowF.getHours()*3600+nowF.getMinutes()*60+nowF.getSeconds();
       $("focusAmount").textContent=fmtDur(focSec, S.focusTimeFmt||"24");
     }else{
       v14num($("focusAmount"), fmt(earned));
@@ -2469,6 +2470,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .num-fade .num-prev{animation:numFadeO .3s ease forwards}
   .num-fade .num-cur{animation:numFadeI .3s ease forwards}
   .num-slot{position:relative;display:inline-block;overflow:hidden;vertical-align:baseline;height:1em;line-height:1em}
+  /* 翻页/淡入动画数字用实色，避免渐变文字主题(黑橙)下动画错乱 */
+  .num-slot,.num-roll,.num-fade{-webkit-text-fill-color:currentColor}
   .num-slot.roll .num-prev{animation:numOut .32s ease forwards}
   .num-slot.roll .num-cur{animation:numIn .32s ease forwards}
   .num-slot.fade .num-prev{animation:numFadeO .3s ease forwards}
