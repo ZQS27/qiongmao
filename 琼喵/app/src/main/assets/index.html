@@ -460,6 +460,9 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div class="row"><span>专注模式显示</span>
         <div class="seg"><button data-fshow="amount" class="fseg-btn">金额</button><button data-fshow="time" class="fseg-btn">时间</button></div>
       </div>
+      <div class="row"><span>时间制式</span>
+        <div class="seg"><button data-ftime="24" class="fseg-btn">24小时制</button><button data-ftime="12" class="fseg-btn">12小时制</button></div>
+      </div>
       <div class="row"><span>专注模式显示百分比</span><input id="sFocusPct" type="checkbox" class="tgl"></div>
     </div>
 
@@ -636,7 +639,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     workdays:[1,2,3,4,5], overtime:false, otRate:1.5,
     otWeekend:false, otRateWorkday:1.5, otRateWeekend:2, otTier:false, otTierHours:2, otTierRate:2,
     payday:15,
-    decimals:2, rolling:true, live:true, focusShow:"amount", focusPctShow:true,
+    decimals:2, rolling:true, live:true, focusShow:"amount", focusPctShow:true, focusTimeFmt:"24",
     wish:"", wishPrice:0, wishes:[], wishBox:[], quotes:"再撑一会儿，数字在涨。\n把日子过成现金流，已经很了不起了。\n距离发薪日又近了一天。",
     budget:0, show:{booking:true,budget:true,today:true,month:true}, showInc:{net:true,today:true,month:true}, boxTitle:"记账概览", metricMode:"exp", netStart:"", netEnd:"",
     leaves:{}, holidays:null, holidayYear:0, reminded:{}, expenses:[], incomes:[],
@@ -694,6 +697,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function $(id){ return document.getElementById(id); }
   function fmt(n,d){ d = (d===undefined||d===null)?S.decimals:d; return (Number(n)||0).toFixed(d); }
+  /* 秒 -> 时:分:秒，如 2:00:00；f="12" 时按12小时制循环显示 */
+  function fmtDur(sec,f){
+    sec=Math.max(0,Math.floor(sec));
+    var h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+    if(f==="12"){ h=h%12; if(h===0) h=12; }
+    return h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  }
   function yuan(n,d){ return "¥"+fmt(n,d); }
   function tmin(t){ var p=String(t||"00:00").split(":"); return (+p[0])*60 + (+p[1]); }
   function nowMin(){ var d=nowDate(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }
@@ -1066,7 +1076,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var quotes = S.quotes && S.quotes.trim() ? S.quotes.split("\n").filter(function(x){return x.trim();}) : ["再撑一会儿，数字在涨。"];
     $("quote").textContent = quotes[nowDate().getDate()%quotes.length];
     var focTime=(S.focusShow==="time");
-    v14num($("focusAmount"), focTime? fmt(workedMinX()/60) : fmt(earned));
+    if(focTime){
+      /* 专注模式显示实际工作时长 时:分:秒 */
+      var focSec=Math.max(0,Math.floor(workedMinX()*60));
+      $("focusAmount").textContent=fmtDur(focSec, S.focusTimeFmt||"24");
+    }else{
+      v14num($("focusAmount"), fmt(earned));
+    }
     var fp=$("focusPct"); if(fp){ fp.style.display=(S.focusPctShow!==false)?"":"none"; fp.textContent=pct.toFixed(0)+"%"; }
     renderMetrics();
   }
@@ -2387,8 +2403,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function v14syncSeg(){
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
-      var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog"), fs=b.getAttribute("data-fshow");
-      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay===true)===(pg==="full")))||(fs&&((S.focusShow==="amount")===(fs==="amount")));
+      var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog"), fs=b.getAttribute("data-fshow"), ft=b.getAttribute("data-ftime");
+      var on=(n&&S.numAnim===n)||(f&&S.focusAnim===f)||(t&&S.theme===t)||(mo&&S.mascot===mo)||(pg&&((S.progFullDay===true)===(pg==="full")))||(fs&&((S.focusShow==="amount")===(fs==="amount")))||(ft&&((S.focusTimeFmt||"24")===ft));
       b.classList.toggle("active",!!on);
     });
   }
@@ -2396,10 +2412,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     Array.prototype.forEach.call(document.querySelectorAll(".fseg-btn"),function(b){
       if(b.hasAttribute("data-paid")) return;
       b.addEventListener("click",function(){
-        var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog"), fs=b.getAttribute("data-fshow");
+        var n=b.getAttribute("data-num"), f=b.getAttribute("data-foc"), t=b.getAttribute("data-theme"), mo=b.getAttribute("data-mascot"), pg=b.getAttribute("data-prog"), fs=b.getAttribute("data-fshow"), ft=b.getAttribute("data-ftime");
         if(n) S.numAnim=n;
         if(pg){ S.progFullDay=(pg==="full"); renderHome(); }
         if(fs){ S.focusShow=(fs==="time")?"time":"amount"; renderHome(); }
+        if(ft){ S.focusTimeFmt=(ft==="12")?"12":"24"; renderHome(); }
         if(f){ S.focusAnim=f; v14focusInit(); }
         if(t){ S.theme=t; v14applyTheme(); }
         if(mo){ S.mascot=mo; v14applyMascot(); }
