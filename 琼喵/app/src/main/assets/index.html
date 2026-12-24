@@ -289,10 +289,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       </div>
     </div>
 
-    <div id="quote" class="quote">
-      <span id="quoteText">把日子过成现金流，已经很了不起了。</span>
-      <span id="noteEntry" class="note-entry">📝 便签<i id="notePrev"></i></span>
-    </div>
+    <div id="quote" class="quote"><span id="quoteText">把日子过成现金流，已经很了不起了。</span></div>
 
     <img id="mascotImg" class="mascot" alt="">
 
@@ -1092,7 +1089,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     btn.className=(st==="上班中") ? "pill" : "pill off";
     var quotes=S.quotes&&S.quotes.trim()?S.quotes.split("\n").filter(function(x){return x.trim();}):["再撑一会儿，数字在涨。"];
     $("quoteText").textContent=quotes[nowDate().getDate()%quotes.length];
-    renderNoteEntry();
     var focTime=(S.focusShow==="time");
     if(focTime){
       /* 专注模式显示当前实际时刻 时:分:秒 */
@@ -1934,21 +1930,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       noteCur=id;
     }
     list.sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
-    save(); noteRender(); renderNoteEntry();
+    save(); noteRender();
   }
   function noteAdd(){ noteCur=null; $("noteText").value=""; noteRender(); $("noteText").focus(); }
   function noteDel(){
     if(noteCur===null){ $("noteText").value=""; return; }
     S.notes=noteList().filter(function(x){ return String(x.id)!==String(noteCur); });
     noteCur=null; $("noteText").value="";
-    save(); noteRender(); renderNoteEntry();
-  }
-  function renderNoteEntry(){
-    var pv=$("notePrev"); if(!pv) return;
-    var last=noteList()[0]||null;
-    var p=last?String(last.text||"").replace(/[\n\r]+/g," ").trim():"";
-    if(p.length>10) p=p.slice(0,10)+"…";
-    pv.textContent=p?(" · "+p):"";
+    save(); noteRender();
   }
   /* 软键盘顶起：键盘弹出时抬高弹窗/底部内容，避免输入框被遮 */
   (function(){
@@ -1966,7 +1955,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(vv&&vv.addEventListener) vv.addEventListener("resize",up);
     document.addEventListener("focusin",function(){ setTimeout(up,120); });
   })();
-  $("noteEntry").addEventListener("click",function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); noteOpen(); });
+  $("quote").addEventListener("click",function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); noteOpen(); });
   $("noteBack").addEventListener("click",noteClose);
   $("noteSave").addEventListener("click",noteSave);
   $("noteAdd").addEventListener("click",noteAdd);
@@ -2575,11 +2564,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   @keyframes numFadeO{from{opacity:1}to{opacity:0}}
   @keyframes numFadeI{from{opacity:0}to{opacity:1}}
 
-  /* ---------- 便签 ---------- */
-  .note-entry{display:inline-block;margin-left:8px;color:var(--muted);cursor:pointer;white-space:nowrap}
-  .note-entry::before{content:"〔";color:var(--muted2)}
-  .note-entry::after{content:"〕";color:var(--muted2)}
-  .note-entry i{font-style:normal;color:var(--muted2);margin-left:4px;font-size:12px}
+  /* ---------- 便签入口：点击语录文字进入便签 ---------- */
+  .quote{cursor:pointer}
+  .quote::after{content:"›";margin-left:6px;color:var(--muted2)}
   .note-text{width:100%;min-height:112px;resize:vertical;border-radius:10px;background:var(--card2);border:1px solid var(--border);color:var(--text);-webkit-text-fill-color:var(--text);padding:12px;line-height:1.6;font-size:14px;font-family:inherit}
   .note-text::placeholder{color:var(--muted2)}
   .note-acts{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
