@@ -552,21 +552,19 @@ input[type=number]{font-variant-numeric:tabular-nums}
   </section>
 
   <!-- 编辑便签 -->
-  <div id="noteEditModal" class="modal">
-    <div class="modal-card">
-      <div class="modal-head"><span>便签内容</span> <button id="closeNoteEdit" class="link">✕</button></div>
-      <div class="modal-body">
-        <input id="neTitle" class="ne-title" placeholder="标题">
-        <textarea id="noteText" rows="4" class="note-text" placeholder="写下内容…"></textarea>
-        <div class="field"><label>分类</label><div id="neCats" class="ne-cats"></div></div>
-        <div class="ne-row"><label class="ne-star"><input type="checkbox" id="neStar"> 星标置顶</label></div>
-        <div class="note-acts">
-          <button id="noteSave" class="btn primary">保存</button>
-          <button id="noteDel" class="btn ghost">删除</button>
-        </div>
-      </div>
+  <!-- 编辑便签（全屏页，输入框置顶避免被键盘遮挡） -->
+  <section id="noteEdit" class="screen nl-edit">
+    <div class="nl-ebar">
+      <button class="nl-ebtn" id="neBack">‹ 返回</button>
+      <span class="nl-etitle">便签</span>
+      <button class="nl-ebtn nl-esave" id="neSaveTop">保存</button>
     </div>
-  </div>
+    <input id="neTitle" class="ne-title" placeholder="标题">
+    <textarea id="noteText" rows="8" class="note-text" placeholder="写下内容…"></textarea>
+    <div class="field"><label>分类</label><div id="neCats" class="ne-cats"></div></div>
+    <div class="ne-row"><label class="ne-star"><input type="checkbox" id="neStar"> 星标置顶</label></div>
+    <button id="noteDel" class="btn ghost">删除此便签</button>
+  </section>
 
   <!-- 便签分类管理 -->
   <div id="catModal" class="modal">
@@ -1983,12 +1981,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!it) return;
     noteCur=it.id; noteEditCat=it.cat||null;
     $("neTitle").value=it.title||""; $("noteText").value=it.text||""; $("neStar").checked=!!it.star;
-    renderEditCats(); $("noteEditModal").classList.add("open");
+    renderEditCats(); showScreen("noteEdit");
   }
   function noteNew(){
     noteCur=null; noteEditCat=null;
     $("neTitle").value=""; $("noteText").value=""; $("neStar").checked=false;
-    renderEditCats(); $("noteEditModal").classList.add("open");
+    renderEditCats(); showScreen("noteEdit");
     setTimeout(function(){ var el=$("neTitle"); if(el) el.focus(); },80);
   }
   function renderEditCats(){
@@ -2007,7 +2005,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function noteSave(){
     var t=$("noteText").value.trim(), ti=$("neTitle").value.trim();
-    if(!t && !ti){ $("noteEditModal").classList.remove("open"); return; }
+    if(!t && !ti){ showScreen("notes"); return; }
     var list=noteList();
     if(noteCur!==null){
       var it=list.filter(function(x){return String(x.id)===String(noteCur);})[0];
@@ -2017,12 +2015,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       list.push({id:id,title:ti,text:t,cat:noteEditCat,star:$("neStar").checked,ts:Date.now(),date:noteDate()});
       noteCur=id;
     }
-    save(); noteRenderGrid(); noteRenderCats(); $("noteEditModal").classList.remove("open");
+    save(); noteRenderGrid(); noteRenderCats(); showScreen("notes");
   }
   function noteDel(){
-    if(noteCur===null){ $("noteEditModal").classList.remove("open"); return; }
+    if(noteCur===null){ showScreen("notes"); return; }
     S.notes=noteList().filter(function(x){ return String(x.id)!==String(noteCur); });
-    noteCur=null; save(); noteRenderGrid(); noteRenderCats(); $("noteEditModal").classList.remove("open");
+    noteCur=null; save(); noteRenderGrid(); noteRenderCats(); showScreen("notes");
   }
   function catOpen(){ renderCatList(); $("catModal").classList.add("open"); }
   function catClose(){ $("catModal").classList.remove("open"); }
@@ -2054,30 +2052,31 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* 软键盘顶起：键盘弹出时抬高弹窗/底部内容，避免输入框被遮 */
   (function(){
     var vv=window.visualViewport||null;
-    var winBase=window.innerHeight;
-    var vbBase=vv?vv.height:window.innerHeight;
     function up(){
-      var shrunk=window.innerHeight<winBase-60;
-      var vh=vv?vv.height:window.innerHeight;
-      if(window.innerHeight>=winBase-2) vbBase=Math.max(vbBase,vh);
-      var kb=shrunk?0:Math.max(0,vbBase-vh);
-      document.documentElement.style.setProperty("--kb",kb+"px");
+      var winH=window.innerHeight;
+      var vis=vv? (vv.height+(vv.offsetTop||0)) : winH;
+      var kb=Math.max(0, winH-vis);
+      document.documentElement.style.setProperty("--kb", kb+"px");
     }
     window.addEventListener("resize",up);
     if(vv&&vv.addEventListener) vv.addEventListener("resize",up);
-    document.addEventListener("focusin",function(){ setTimeout(up,120); });
+    document.addEventListener("focusin",function(e){
+      setTimeout(function(){
+        up();
+        if(e&&e.target&&e.target.scrollIntoView){ try{ e.target.scrollIntoView({block:"nearest"}); }catch(err){} }
+      },120);
+    });
   })();
   $("quote").addEventListener("click",function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); noteOpen(); });
   $("ntabHome").addEventListener("click",noteClose);
   $("noteFab").addEventListener("click",noteNew);
   $("noteCatBtn").addEventListener("click",catOpen);
   $("noteSetBtn").addEventListener("click",function(){ if(confirm("清空所有便签？此操作不可恢复。")){ S.notes=[]; save(); noteRenderGrid(); noteRenderCats(); toast("已清空"); } });
-  $("closeNoteEdit").addEventListener("click",function(){ $("noteEditModal").classList.remove("open"); });
-  $("noteSave").addEventListener("click",noteSave);
+  $("neBack").addEventListener("click",function(){ showScreen("notes"); });
+  $("neSaveTop").addEventListener("click",noteSave);
   $("noteDel").addEventListener("click",noteDel);
   $("closeCat").addEventListener("click",catClose);
   $("catAdd").addEventListener("click",catAdd);
-  $("noteEditModal").addEventListener("click",function(e){ if(e.target&&e.target.id==="noteEditModal") $("noteEditModal").classList.remove("open"); });
   $("catModal").addEventListener("click",function(e){ if(e.target&&e.target.id==="catModal") catClose(); });
   $("sDec").addEventListener("input",function(){ S.decimals=parseInt(this.value,10); $("sDecVal").textContent=S.decimals; save(); renderHome(); });
   $("resetAll").addEventListener("click",function(){
@@ -2693,18 +2692,23 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .ne-title::placeholder{color:#b0b0b4}
   .note-acts{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
   .note-acts .btn{flex:1;white-space:nowrap}
-  #noteEditModal .modal-card{background:#f7f8fa;color:#1c1c1e}
-  #noteEditModal .modal-head{color:#1c1c1e}
-  #noteEditModal .modal-head .link{color:#8a8a8e}
-  #noteEditModal .field label{color:#6b6b70}
-  #noteEditModal .ne-cats{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
-  #noteEditModal .ne-cat{border:1px solid #e3e3e6;background:#fff;color:#8a8a8e;border-radius:999px;padding:6px 13px;font-size:12px;cursor:pointer}
-  #noteEditModal .ne-cat.on{background:#fc8b42;border-color:#fc8b42;color:#fff}
-  #noteEditModal .ne-row{margin:12px 0 2px}
-  #noteEditModal .ne-star{font-size:13px;color:#5a5a5e;display:flex;align-items:center;gap:6px}
-  #noteEditModal .btn.primary{background:#fc8b42;border-color:#fc8b42;color:#fff}
-  #noteEditModal .btn.ghost{color:#5a5a5e;border-color:#e3e3e6}
-  #noteEditModal .btn.ghost:active{opacity:.7}
+  #noteEdit.nl-edit{position:fixed;inset:0;background:#f2f4f6;color:#1c1c1e;padding:0;overflow:hidden;z-index:16;flex-direction:column;display:none}
+  #noteEdit.nl-edit.active{display:flex}
+  #noteEdit .nl-ebar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border-bottom:1px solid #ececec;flex:0 0 auto}
+  #noteEdit .nl-ebtn{background:none;border:none;font-size:15px;color:#5a5a5e;cursor:pointer;padding:4px}
+  #noteEdit .nl-esave{color:#fc8b42;font-weight:700;font-size:15px}
+  #noteEdit .nl-etitle{flex:1;text-align:center;font-size:16px;font-weight:700;color:#1c1c1e}
+  #noteEdit .ne-title{margin:14px 16px 0;width:calc(100% - 32px);background:#fff;border:1px solid #ececec;border-radius:10px;color:#1c1c1e;-webkit-text-fill-color:#1c1c1e;padding:11px 12px;font-size:16px;font-weight:700;font-family:inherit;flex:0 0 auto}
+  #noteEdit .ne-title::placeholder{color:#b0b0b4}
+  #noteEdit .note-text{margin:10px 16px 0;width:calc(100% - 32px);flex:1;background:#fff;border:1px solid #ececec;border-radius:10px;color:#1c1c1e;-webkit-text-fill-color:#1c1c1e;padding:12px;line-height:1.6;font-size:15px;font-family:inherit;min-height:120px;resize:none}
+  #noteEdit .note-text::placeholder{color:#b0b0b4}
+  #noteEdit .field,#noteEdit .ne-row{padding:0 16px;margin-top:12px;flex:0 0 auto}
+  #noteEdit .field label{color:#6b6b70;font-size:13px}
+  #noteEdit .ne-cats{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  #noteEdit .ne-cat{border:1px solid #e3e3e6;background:#fff;color:#8a8a8e;border-radius:999px;padding:6px 13px;font-size:12px;cursor:pointer}
+  #noteEdit .ne-cat.on{background:#fc8b42;border-color:#fc8b42;color:#fff}
+  #noteEdit .ne-star{font-size:13px;color:#5a5a5e;display:flex;align-items:center;gap:6px}
+  #noteEdit #noteDel{margin:16px;width:calc(100% - 32px);background:#fff;border:1px solid #f0d0c8;color:#c0392b;flex:0 0 auto}
   #notes.notes-light{position:fixed;inset:0;flex-direction:column;background:#f2f4f6;color:#1c1c1e;padding:0;overflow:hidden;z-index:15}
   #notes.notes-light.active{display:flex}
   #notes .nl-top{display:flex;justify-content:flex-end;gap:4px;padding:14px 4px 0}
@@ -2729,6 +2733,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   #notes .nl-tab .tx{display:block;font-size:12px}
   #notes .nl-tab.on{color:#fc8b42;font-weight:700}
   /* 分类管理弹窗 */
+  #catModal{justify-content:flex-end}
   #catModal .modal-card{background:#f7f8fa;color:#1c1c1e}
   #catModal .modal-head{color:#1c1c1e}
   #catModal .modal-head .link{color:#8a8a8e}
