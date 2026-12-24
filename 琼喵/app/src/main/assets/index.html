@@ -289,7 +289,10 @@ input[type=number]{font-variant-numeric:tabular-nums}
       </div>
     </div>
 
-    <div id="quote" class="quote note-entry">📝 便签 · 点按记录想法</div>
+    <div id="quote" class="quote">
+      <span id="quoteText">把日子过成现金流，已经很了不起了。</span>
+      <span id="noteEntry" class="note-entry">📝 便签<i id="notePrev"></i></span>
+    </div>
 
     <img id="mascotImg" class="mascot" alt="">
 
@@ -536,20 +539,19 @@ input[type=number]{font-variant-numeric:tabular-nums}
   </div>
 
   <!-- 便签 -->
-  <div id="noteModal" class="modal">
-    <div class="modal-card">
-      <div class="modal-head">便签 <button id="closeNote" class="link">✕</button></div>
-      <div class="modal-body">
-        <textarea id="noteText" rows="4" class="full-input note-text" placeholder="写下你的想法…"></textarea>
-        <div class="note-acts">
-          <button id="noteSave" class="btn primary">保存</button>
-          <button id="noteAdd" class="btn ghost">＋ 新建</button>
-          <button id="noteDel" class="btn ghost">删除</button>
-        </div>
-        <div id="noteList" class="note-list"></div>
-      </div>
+  <section id="notes" class="screen">
+    <div class="subhead">
+      <button class="back" id="noteBack">‹ 返回</button>
+      <span>便签</span>
     </div>
-  </div>
+    <textarea id="noteText" rows="4" class="note-text" placeholder="写下你的想法…"></textarea>
+    <div class="note-acts">
+      <button id="noteSave" class="btn primary">保存</button>
+      <button id="noteAdd" class="btn ghost">＋ 新建</button>
+      <button id="noteDel" class="btn ghost">删除</button>
+    </div>
+    <div id="noteList" class="note-list"></div>
+  </section>
 
   <!-- 分段收入详情 -->
   <div id="segModal" class="modal">
@@ -1088,6 +1090,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     else { st="已下班"; }
     btn.textContent=st;
     btn.className=(st==="上班中") ? "pill" : "pill off";
+    var quotes=S.quotes&&S.quotes.trim()?S.quotes.split("\n").filter(function(x){return x.trim();}):["再撑一会儿，数字在涨。"];
+    $("quoteText").textContent=quotes[nowDate().getDate()%quotes.length];
     renderNoteEntry();
     var focTime=(S.focusShow==="time");
     if(focTime){
@@ -1896,8 +1900,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* ---------- 便签 ---------- */
   var noteCur=null;
   function noteList(){ if(!S.notes) S.notes=[]; return S.notes; }
-  function noteOpen(){ noteRender(); $("noteModal").classList.add("open"); }
-  function noteClose(){ $("noteModal").classList.remove("open"); }
+  function noteOpen(){ noteRender(); showScreen("notes"); }
+  function noteClose(){ showScreen("home"); }
   function noteRender(){
     var box=$("noteList"); if(!box) return;
     var list=noteList();
@@ -1940,17 +1944,33 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     save(); noteRender(); renderNoteEntry();
   }
   function renderNoteEntry(){
-    var q=$("quote"); if(!q) return;
-    var last=(noteList()[0]||null), p="";
-    if(last){ p=String(last.text||"").replace(/[\n\r]+/g," ").trim(); if(p.length>14) p=p.slice(0,14)+"…"; }
-    q.textContent="📝 便签 · "+(p||"点按记录想法");
+    var pv=$("notePrev"); if(!pv) return;
+    var last=noteList()[0]||null;
+    var p=last?String(last.text||"").replace(/[\n\r]+/g," ").trim():"";
+    if(p.length>10) p=p.slice(0,10)+"…";
+    pv.textContent=p?(" · "+p):"";
   }
-  $("quote").addEventListener("click",function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); noteOpen(); });
-  $("closeNote").addEventListener("click",noteClose);
+  /* 软键盘顶起：键盘弹出时抬高弹窗/底部内容，避免输入框被遮 */
+  (function(){
+    var vv=window.visualViewport||null;
+    var winBase=window.innerHeight;
+    var vbBase=vv?vv.height:window.innerHeight;
+    function up(){
+      var shrunk=window.innerHeight<winBase-60;
+      var vh=vv?vv.height:window.innerHeight;
+      if(window.innerHeight>=winBase-2) vbBase=Math.max(vbBase,vh);
+      var kb=shrunk?0:Math.max(0,vbBase-vh);
+      document.documentElement.style.setProperty("--kb",kb+"px");
+    }
+    window.addEventListener("resize",up);
+    if(vv&&vv.addEventListener) vv.addEventListener("resize",up);
+    document.addEventListener("focusin",function(){ setTimeout(up,120); });
+  })();
+  $("noteEntry").addEventListener("click",function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); noteOpen(); });
+  $("noteBack").addEventListener("click",noteClose);
   $("noteSave").addEventListener("click",noteSave);
   $("noteAdd").addEventListener("click",noteAdd);
   $("noteDel").addEventListener("click",noteDel);
-  $("noteModal").addEventListener("click",function(e){ if(e.target&&e.target.id==="noteModal") noteClose(); });
   $("sDec").addEventListener("input",function(){ S.decimals=parseInt(this.value,10); $("sDecVal").textContent=S.decimals; save(); renderHome(); });
   $("resetAll").addEventListener("click",function(){
     if(confirm("确定恢复默认设置吗？账单记录会保留。")){
@@ -2556,17 +2576,31 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   @keyframes numFadeI{from{opacity:0}to{opacity:1}}
 
   /* ---------- 便签 ---------- */
-  .note-entry{cursor:pointer}
-  .note-entry::after{content:"›";margin-left:6px;color:var(--muted2)}
-  .note-text{width:100%;min-height:96px;resize:vertical;border-radius:10px;background:rgba(0,0,0,.10);color:var(--text);padding:10px 12px;line-height:1.55;font-size:14px}
-  .note-acts{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
+  .note-entry{display:inline-block;margin-left:8px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .note-entry::before{content:"〔";color:var(--muted2)}
+  .note-entry::after{content:"〕";color:var(--muted2)}
+  .note-entry i{font-style:normal;color:var(--muted2);margin-left:4px;font-size:12px}
+  .note-text{width:100%;min-height:112px;resize:vertical;border-radius:10px;background:var(--card2);border:1px solid var(--border);color:var(--text);-webkit-text-fill-color:var(--text);padding:12px;line-height:1.6;font-size:14px;font-family:inherit}
+  .note-text::placeholder{color:var(--muted2)}
+  .note-acts{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
   .note-acts .btn{flex:1;white-space:nowrap}
-  .note-list{margin-top:8px;display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow:auto}
-  .note-item{padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:rgba(0,0,0,.06);cursor:pointer}
-  .note-item.act{border-color:var(--green)}
-  .note-item .n-pre{font-size:13px;line-height:1.5;color:var(--text);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .note-item .n-date{font-size:11px;color:var(--muted2);margin-top:3px}
-  .note-empty{font-size:12px;color:var(--muted2);text-align:center;padding:12px 0}
+  .note-list{margin-top:10px;display:flex;flex-direction:column;gap:8px;padding-bottom:calc(8px + var(--kb,0px))}
+  .note-item{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card2);cursor:pointer;color:var(--muted)}
+  .note-item.act{border-color:var(--green);color:var(--muted)}
+  .note-item .n-pre{font-size:14px;line-height:1.5;color:var(--muted);white-space:pre-wrap}
+  .note-item.act .n-pre{color:var(--text);font-weight:600}
+  .note-item .n-date{font-size:11px;color:var(--muted2);margin-top:4px}
+  .note-empty{font-size:12px;color:var(--muted2);text-align:center;padding:14px 0}
+
+  /* ---------- 颜色反转：深色背景下文字一律用浅色变量 ---------- */
+  input,textarea,.full-input{color:var(--text);-webkit-text-fill-color:var(--text)}
+  .chip,.lt-chip,.seg-btn,.seg2 button,.note-item,.note-item .n-pre{color:var(--muted)}
+  .note-item.act .n-pre{color:var(--text)}
+
+  /* ---------- 软键盘顶起弹窗/页面内容 ---------- */
+  .modal{bottom:var(--kb,0px)}
+  .modal-card{max-height:calc(100vh - var(--kb,0px) - 20px)}
+  body{padding-bottom:var(--kb,0px)}
 
   /* ---------- 专注模式屏保 ---------- */
   .focus-content{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;will-change:transform}
